@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>狼人杀游戏</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#6b21a8',
+                        secondary: '#d946ef',
+                        dark: '#1e1b4b',
+                        light: '#f3e8ff',
+                        accent: '#ec4899',
+                    },
+                    fontFamily: {
+                        game: ['"Noto Sans SC"', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .text-shadow {
+                text-shadow: 0 2px 4px rgba(0, 0, 0, 0.5);
+            }
+            .bg-blur {
+                backdrop-filter: blur(8px);
+            }
+            .speaker-highlight {
+                box-shadow: 0 0 0 2px #d946ef, 0 0 10px rgba(217, 70, 239, 0.5);
+            }
+            .skill-active {
+                animation: pulse 1.5s infinite;
+            }
+            @keyframes pulse {
+                0%, 100% { opacity: 1; }
+                50% { opacity: 0.7; }
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-dark to-primary min-h-screen text-light font-game">
+    <!-- 背景装饰 -->
+    <div class="fixed inset-0 z-0 opacity-20">
+        <div class="absolute top-10 left-10 w-64 h-64 rounded-full bg-secondary blur-3xl"></div>
+        <div class="absolute bottom-10 right-10 w-80 h-80 rounded-full bg-accent blur-3xl"></div>
+    </div>
+
+    <!-- 结果展示弹窗 -->
+    <div id="result-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 hidden">
+        <div class="bg-dark/90 border border-secondary/50 rounded-2xl p-8 max-w-md w-full text-center">
+            <h3 class="text-2xl font-bold mb-2" id="result-title">投票结果</h3>
+            <p class="text-light/70 mb-6" id="result-message">你被投票淘汰了</p>
+            <div class="w-full bg-dark/50 rounded-full h-2 mb-6">
+                <div id="result-progress" class="bg-secondary h-2 rounded-full" style="width: 100%"></div>
+            </div>
+            <p class="text-sm text-light/50">即将显示死亡信息...</p>
+        </div>
+    </div>
+
+    <!-- 死亡提示弹窗 -->
+    <div id="death-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/70 hidden">
+        <div class="bg-dark/90 border border-secondary/50 rounded-2xl p-8 max-w-md w-full text-center">
+            <div class="text-5xl mb-4">💀</div>
+            <h3 class="text-2xl font-bold mb-2">你已被淘汰</h3>
+            <p class="text-light/70 mb-6">游戏将在5秒后返回主页</p>
+            <div class="w-full bg-dark/50 rounded-full h-2 mb-6">
+                <div id="death-progress" class="bg-secondary h-2 rounded-full" style="width: 100%"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 主容器 -->
+    <div class="container mx-auto px-4 py-8 relative z-10">
+        <!-- 欢迎界面 -->
+        <div id="welcome-screen" class="min-h-[80vh] flex flex-col items-center justify-center">
+            <h1 class="text-[clamp(2.5rem,8vw,5rem)] font-bold text-center mb-6 text-shadow">狼人杀</h1>
+            <p class="text-[clamp(1rem,3vw,1.5rem)] text-center mb-12 max-w-2xl text-light/80">
+                夜幕降临，狼人潜行。村民们，团结起来找出隐藏的狼人；狼人们，消灭所有村民获得胜利！
+            </p>
+            <div class="flex flex-col sm:flex-row gap-6 mb-16">
+                <button id="start-game" class="px-8 py-4 bg-gradient-to-r from-secondary to-accent rounded-full text-light font-bold text-lg shadow-lg hover:shadow-xl transition-all min-w-[180px]">
+                    开始游戏
+                </button>
+                <button id="show-profile" class="px-8 py-4 bg-dark/50 border border-light/30 rounded-full text-light font-bold text-lg shadow-lg hover:bg-dark/70 transition-all min-w-[180px]">
+                    个人资料
+                </button>
+            </div>
+        </div>
+
+        <!-- 个人资料界面 -->
+        <div id="profile-screen" class="min-h-[80vh] hidden">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-[clamp(1.5rem,5vw,3rem)] font-bold text-shadow">个人资料</h2>
+                <button id="back-from-profile" class="p-2 bg-dark/50 border border-light/30 rounded-full hover:bg-dark/70 transition-all">
+                    <i class="fa fa-arrow-left text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="bg-dark/40 bg-blur rounded-2xl p-6 shadow-xl max-w-2xl mx-auto">
+                <div class="flex flex-col items-center mb-8">
+                    <img src="https://picsum.photos/id/64/120/120" alt="你的头像" class="w-32 h-32 rounded-full object-cover border-4 border-secondary mb-4 profile-avatar">
+                    <h3 class="text-2xl font-bold profile-name">暗夜行者</h3>
+                    
+                    <button id="edit-profile" class="mt-4 px-6 py-2 bg-secondary rounded-full text-light font-bold shadow-lg hover:bg-secondary/80 transition-all">
+                        编辑资料
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 编辑资料界面 -->
+        <div id="edit-profile-screen" class="min-h-[80vh] hidden">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-[clamp(1.5rem,5vw,3rem)] font-bold text-shadow">编辑资料</h2>
+                <button id="back-from-edit" class="p-2 bg-dark/50 border border-light/30 rounded-full hover:bg-dark/70 transition-all">
+                    <i class="fa fa-arrow-left text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="bg-dark/40 bg-blur rounded-2xl p-6 shadow-xl max-w-2xl mx-auto">
+                <div class="flex flex-col items-center mb-8">
+                    <div class="relative mb-4">
+                        <img src="https://picsum.photos/id/64/120/120" alt="你的头像" class="w-32 h-32 rounded-full object-cover border-4 border-secondary edit-avatar">
+                    </div>
+                    
+                    <div class="w-full max-w-xs mb-6">
+                        <label class="block mb-2 text-sm font-medium">用户名</label>
+                        <input type="text" id="edit-name" class="w-full bg-dark/50 border border-light/30 rounded-lg px-4 py-2 focus:outline-none focus:border-secondary" value="暗夜行者">
+                    </div>
+                    
+                    <div class="grid grid-cols-3 gap-3 w-full max-w-md mb-8">
+                        <div class="avatar-option cursor-pointer rounded-full overflow-hidden border-2 border-transparent hover:border-secondary transition-all">
+                            <img src="https://picsum.photos/id/64/100/100" alt="头像选项1" class="w-full h-full object-cover">
+                        </div>
+                        <div class="avatar-option cursor-pointer rounded-full overflow-hidden border-2 border-transparent hover:border-secondary transition-all">
+                            <img src="https://picsum.photos/id/65/100/100" alt="头像选项2" class="w-full h-full object-cover">
+                        </div>
+                        <div class="avatar-option cursor-pointer rounded-full overflow-hidden border-2 border-transparent hover:border-secondary transition-all">
+                            <img src="https://picsum.photos/id/66/100/100" alt="头像选项3" class="w-full h-full object-cover">
+                        </div>
+                        <div class="avatar-option cursor-pointer rounded-full overflow-hidden border-2 border-transparent hover:border-secondary transition-all">
+                            <img src="https://picsum.photos/id/67/100/100" alt="头像选项4" class="w-full h-full object-cover">
+                        </div>
+                        <div class="avatar-option cursor-pointer rounded-full overflow-hidden border-2 border-transparent hover:border-secondary transition-all">
+                            <img src="https://picsum.photos/id/68/100/100" alt="头像选项5" class="w-full h-full object-cover">
+                        </div>
+                        <div class="avatar-option cursor-pointer rounded-full overflow-hidden border-2 border-transparent hover:border-secondary transition-all">
+                            <img src="https://picsum.photos/id/69/100/100" alt="头像选项6" class="w-full h-full object-cover">
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="save-profile" class="w-full py-3 bg-gradient-to-r from-secondary to-accent rounded-full text-light font-bold text-lg shadow-lg hover:shadow-xl transition-all">
+                    保存资料
+                </button>
+            </div>
+        </div>
+
+        <!-- 游戏房间界面 -->
+        <div id="room-screen" class="hidden">
+            <div class="flex justify-between items-center mb-8">
+                <h2 class="text-[clamp(1.5rem,5vw,3rem)] font-bold text-shadow">游戏房间</h2>
+                <button id="back-to-welcome" class="p-2 bg-dark/50 border border-light/30 rounded-full hover:bg-dark/70 transition-all">
+                    <i class="fa fa-arrow-left text-xl"></i>
+                </button>
+            </div>
+            
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2">
+                    <div class="bg-dark/40 bg-blur rounded-2xl p-6 shadow-xl h-full">
+                        <h3 class="text-xl font-semibold mb-4">玩家列表 (<span id="room-player-count">9</span>/9)</h3>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4" id="room-players-list">
+                            <!-- 玩家列表会动态生成 -->
+                        </div>
+                    </div>
+                </div>
+                
+                <div>
+                    <div class="bg-dark/40 bg-blur rounded-2xl p-6 shadow-xl h-full flex flex-col">
+                        <h3 class="text-xl font-semibold mb-4">游戏信息</h3>
+                        
+                        <div class="space-y-4 mb-6 flex-1">
+                            <div class="flex justify-between items-center">
+                                <span>发言时间</span>
+                                <span class="font-medium speech-time-display">60秒</span>
+                            </div>
+                        </div>
+                        
+                        <button id="start-game-from-room" class="w-full py-3 bg-gradient-to-r from-secondary to-accent rounded-full text-light font-bold text-lg shadow-lg hover:shadow-xl transition-all">
+                            开始游戏
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 游戏主界面 -->
+        <div id="game-screen" class="hidden">
+            <!-- 顶部信息栏 -->
+            <div class="flex justify-between items-center mb-4">
+                <div class="flex items-center gap-3">
+                    <button id="quit-game" class="p-2 bg-dark/50 border border-light/30 rounded-full hover:bg-dark/70 transition-all">
+                        <i class="fa fa-sign-out text-xl"></i>
+                    </button>
+                    <div class="bg-dark/50 px-4 py-2 rounded-full text-sm">
+                        <span id="game-phase">第1晚</span>
+                    </div>
+                </div>
+                
+                <div class="bg-dark/50 px-4 py-2 rounded-full text-sm">
+                    剩余玩家: <span id="remaining-players">9</span>
+                </div>
+            </div>
+            
+            <!-- 玩家区域 -->
+            <div class="bg-dark/40 bg-blur rounded-2xl p-4 sm:p-6 shadow-xl mb-6">
+                <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 lg:grid-cols-9 gap-3 sm:gap-4" id="players-area">
+                    <!-- 玩家头像会动态生成 -->
+                </div>
+            </div>
+            
+            <!-- 游戏区域 -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- 发言区域 -->
+                <div class="lg:col-span-2">
+                    <div class="bg-dark/40 bg-blur rounded-2xl p-6 shadow-xl h-full flex flex-col">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-xl font-semibold">发言区</h3>
+                            <div id="speech-timer" class="bg-dark/50 px-3 py-1 rounded-full text-sm hidden">
+                                剩余: <span id="timer-value">60</span>秒
+                            </div>
+                        </div>
+                        
+                        <div id="speech-area" class="flex-1 bg-dark/30 rounded-xl p-4 overflow-y-auto mb-4">
+                            <div class="text-center text-light/50 py-12" id="waiting-for-speech">
+                                等待发言开始...
+                            </div>
+                            <div id="speeches-container" class="space-y-4 hidden"></div>
+                        </div>
+                        
+                        <div id="player-action-area" class="hidden">
+                            <textarea id="player-speech" placeholder="输入你的发言内容..." class="w-full bg-dark/50 border border-light/20 rounded-lg p-3 mb-3 focus:outline-none focus:border-secondary resize-none" rows="3"></textarea>
+                            <div class="flex gap-3">
+                                <button id="send-speech" class="flex-1 py-2 bg-secondary rounded-lg font-medium hover:bg-secondary/80 transition-all">
+                                    发送发言
+                                </button>
+                                <button id="skip-speech" class="py-2 px-4 bg-dark/50 border border-light/30 rounded-lg font-medium hover:bg-dark/70 transition-all">
+                                    跳过
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- 操作区域 -->
+                <div>
+                    <div class="bg-dark/40 bg-blur rounded-2xl p-6 shadow-xl h-full flex flex-col">
+                        <h3 class="text-xl font-semibold mb-4">操作区</h3>
+                        
+                        <div id="night-action-area" class="flex-1">
+                            <div id="role-info" class="bg-dark/30 rounded-xl p-4 mb-4 text-center">
+                                <div class="text-sm text-light/70">你的身份</div>
+                                <div id="your-role" class="text-xl font-bold mt-1">?</div>
+                            </div>
+                            
+                            <div id="action-prompt" class="mb-4 text-center">
+                                等待夜晚行动开始...
+                            </div>
+                            
+                            <div id="action-buttons" class="space-y-3 hidden">
+                                <!-- 行动按钮会根据角色动态生成 -->
+                            </div>
+                        </div>
+                        
+                        <div id="voting-area" class="flex-1 hidden">
+                            <h4 class="text-center mb-3">投票阶段</h4>
+                            <div id="voting-players" class="space-y-2 max-h-[200px] overflow-y-auto mb-4">
+                                <!-- 投票玩家会动态生成 -->
+                            </div>
+                            <button id="confirm-vote" class="w-full py-2 bg-accent rounded-lg font-medium hover:bg-accent/80 transition-all hidden">
+                                确认投票
+                            </button>
+                        </div>
+                        
+                        <!-- 猎人开枪区域 -->
+                        <div id="hunter-shoot-area" class="flex-1 hidden">
+                            <h4 class="text-center mb-3">猎人技能</h4>
+                            <p class="text-center mb-4">你可以带走一名玩家</p>
+                            <div id="hunter-targets" class="space-y-2 max-h-[200px] overflow-y-auto mb-4">
+                                <!-- 猎人可选择的目标 -->
+                            </div>
+                            <button id="confirm-shoot" class="w-full py-2 bg-red-600 rounded-lg font-medium hover:bg-red-700 transition-all hidden">
+                                确认开枪
+                            </button>
+                        </div>
+                        
+                        <button id="next-phase" class="w-full py-3 bg-gradient-to-r from-secondary to-accent rounded-full text-light font-bold text-lg shadow-lg hover:shadow-xl transition-all mt-4 hidden">
+                            进入下一夜
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 玩家数据
+        const playerData = {
+            name: "暗夜行者",
+            avatar: "https://picsum.photos/id/64/120/120"
+        };
+
+        // 游戏状态管理
+        const gameState = {
+            currentScreen: 'welcome',
+            players: [],
+            roomPlayers: [],
+            currentPhase: 'night', // night 或 day
+            currentPhaseNumber: 1,
+            speakingOrder: [],
+            currentSpeakerIndex: 0,
+            timer: null,
+            remainingTime: 60,
+            myRole: '',
+            gameStarted: false,
+            speechTime: 60,
+            selectedPlayerCount: 9,
+            speechHistory: [],
+            // 技能状态跟踪
+            skills: {
+                witch: {
+                    heal: true,
+                    poison: true
+                },
+                hunter: {
+                    shot: false
+                }
+            },
+            // 夜晚行动记录
+            nightActions: {
+                werewolfAttack: null,
+                witchHeal: null,
+                witchPoison: null
+            }
+        };
+
+        // 角色配置
+        const roleConfig = {
+            9: {
+                werewolf: 2,
+                villager: 3,
+                seer: 1,
+                witch: 1,
+                hunter: 1
+            }
+        };
+
+        // 角色名称映射
+        const roleNames = {
+            werewolf: '狼人',
+            villager: '村民',
+            seer: '预言家',
+            witch: '女巫',
+            hunter: '猎人'
+        };
+
+        // AI玩家名称库
+        const aiNames = [
+            '森林老者', '月光少女', '沉默刺客', '智慧导师', '疯狂医师',
+            '暗影猎手', '乡村少年', '神秘女巫', '雷电使者', '冰霜法师',
+            '火焰术士', '大地守护者', '风之行者', '海洋祭司', '光明使者',
+            '暗夜精灵', '白昼骑士', '星辰占卜师', '命运织者', '时间旅人'
+        ];
+
+        // AI发言模板
+        const aiSpeechTemplates = {
+            firstDay: {
+                werewolf: [
+                    "我是村民，昨晚没什么信息。",
+                    "大家觉得昨晚谁可能被袭击了？",
+                    "目前没什么线索，先听听其他人怎么说。",
+                    "我觉得可以先跳过投票，观察一晚再说。"
+                ],
+                villager: [
+                    "我是村民，什么都不知道。",
+                    "有人能跳身份吗？给点线索。",
+                    "希望预言家能有信息。",
+                    "目前没什么头绪，听大家的。"
+                ],
+                seer: [
+                    "我是预言家，昨晚验了{playerName}，是好人。",
+                    "我是预言家，暂时不透露信息，晚上再验人。",
+                    "我是预言家，今晚我会验{playerName}。"
+                ],
+                witch: [
+                    "我是女巫，昨晚没用药水。",
+                    "女巫在此，昨晚是平安夜。",
+                    "我是女巫，有需要可以保护重要角色。"
+                ],
+                hunter: [
+                    "我是猎人，谁投我我带走谁。",
+                    "猎人在此，有可疑目标可以告诉我。",
+                    "我是猎人，暂时不怀疑任何人。"
+                ]
+            },
+            laterDays: {
+                werewolf: [
+                    "{playerName}的发言很可疑，我怀疑他。",
+                    "我觉得狼人是{playerName}，大家可以投他。",
+                    "我相信{playerName}是好人，他的分析有道理。",
+                    "现在局势不明，建议谨慎投票。"
+                ],
+                villager: [
+                    "根据之前的发言，我觉得{playerName}有问题。",
+                    "我同意{playerName}的看法，{suspiciousPlayer}很可疑。",
+                    "我还是没什么头绪，跟着大家投吧。",
+                    "预言家能再给点信息吗？"
+                ],
+                seer: [
+                    "我昨晚验了{playerName}，是狼人！",
+                    "我确认{playerName}是好人，大家别投他。",
+                    "狼人应该在{playerName1}和{playerName2}之间。",
+                    "相信我，投{playerName}不会错。"
+                ],
+                witch: [
+                    "我昨晚用了毒药，毒了{playerName}。",
+                    "我觉得{playerName}是狼人，可以考虑投他。",
+                    "我的药水已经用完了，大家自己判断吧。",
+                    "根据我的判断，{playerName}很可能是狼人。"
+                ],
+                hunter: [
+                    "如果我被投死，我会带走{playerName}。",
+                    "我觉得{playerName}在撒谎，他肯定有问题。",
+                    "我支持投{playerName}，他的发言有漏洞。",
+                    "我相信预言家的判断，跟着投{playerName}。"
+                ]
+            }
+        };
+
+        // DOM元素引用
+        const screens = {
+            welcome: document.getElementById('welcome-screen'),
+            profile: document.getElementById('profile-screen'),
+            editProfile: document.getElementById('edit-profile-screen'),
+            room: document.getElementById('room-screen'),
+            game: document.getElementById('game-screen')
+        };
+
+        // 初始化事件监听
+        function initEventListeners() {
+            // 欢迎界面按钮
+            document.getElementById('start-game').addEventListener('click', () => {
+                updateRoomPlayers();
+                showScreen('room');
+            });
+            document.getElementById('show-profile').addEventListener('click', () => {
+                updateProfileData();
+                showScreen('profile');
+            });
+            
+            // 个人资料界面按钮
+            document.getElementById('back-from-profile').addEventListener('click', () => showScreen('welcome'));
+            document.getElementById('edit-profile').addEventListener('click', () => showScreen('editProfile'));
+            
+            // 编辑资料界面按钮
+            document.getElementById('back-from-edit').addEventListener('click', () => showScreen('profile'));
+            document.getElementById('save-profile').addEventListener('click', saveProfileChanges);
+            
+            // 头像选择
+            document.querySelectorAll('.avatar-option').forEach(option => {
+                option.addEventListener('click', function() {
+                    document.querySelectorAll('.avatar-option').forEach(opt => {
+                        opt.classList.remove('border-secondary');
+                        opt.classList.add('border-transparent');
+                    });
+                    
+                    this.classList.remove('border-transparent');
+                    this.classList.add('border-secondary');
+                    
+                    const avatarUrl = this.querySelector('img').src;
+                    document.querySelector('.edit-avatar').src = avatarUrl;
+                });
+            });
+            
+            // 房间界面按钮
+            document.getElementById('back-to-welcome').addEventListener('click', () => showScreen('welcome'));
+            document.getElementById('start-game-from-room').addEventListener('click', startGame);
+            
+            // 游戏界面按钮
+            document.getElementById('quit-game').addEventListener('click', () => {
+                showScreen('room');
+                resetGame();
+            });
+            document.getElementById('send-speech').addEventListener('click', sendPlayerSpeech);
+            document.getElementById('skip-speech').addEventListener('click', skipPlayerSpeech);
+            document.getElementById('confirm-vote').addEventListener('click', confirmVote);
+            document.getElementById('confirm-shoot').addEventListener('click', confirmHunterShoot);
+        }
+
+        // 保存资料修改
+        function saveProfileChanges() {
+            const newName = document.getElementById('edit-name').value.trim();
+            const newAvatar = document.querySelector('.edit-avatar').src;
+            
+            if (newName) {
+                playerData.name = newName;
+            }
+            playerData.avatar = newAvatar;
+            
+            document.querySelector('.profile-name').textContent = playerData.name;
+            document.querySelector('.profile-avatar').src = playerData.avatar;
+            
+            if (gameState.currentScreen === 'room') {
+                updateRoomPlayers();
+            }
+            
+            showScreen('profile');
+        }
+
+        // 更新个人资料数据
+        function updateProfileData() {
+            document.querySelector('.profile-name').textContent = playerData.name;
+            document.querySelector('.profile-avatar').src = playerData.avatar;
+            document.getElementById('edit-name').value = playerData.name;
+            document.querySelector('.edit-avatar').src = playerData.avatar;
+        }
+
+        // 显示指定屏幕
+        function showScreen(screenName) {
+            Object.keys(screens).forEach(key => {
+                screens[key].classList.add('hidden');
+            });
+            
+            screens[screenName].classList.remove('hidden');
+            gameState.currentScreen = screenName;
+        }
+
+        // 更新房间玩家列表
+        function updateRoomPlayers() {
+            const playerCount = gameState.selectedPlayerCount;
+            const playersList = document.getElementById('room-players-list');
+            
+            document.getElementById('room-player-count').textContent = playerCount;
+            playersList.innerHTML = '';
+            
+            // 清空之前的房间玩家数据
+            gameState.roomPlayers = [];
+            
+            // 添加玩家自己到房间玩家列表
+            const userPlayer = {
+                id: 'player-0',
+                name: playerData.name,
+                avatar: playerData.avatar,
+                isYou: true
+            };
+            gameState.roomPlayers.push(userPlayer);
+            
+            // 创建玩家自己的UI元素
+            const userPlayerEl = document.createElement('div');
+            userPlayerEl.className = 'bg-primary/30 rounded-xl p-3 text-center';
+            userPlayerEl.innerHTML = `
+                <div class="absolute top-0 right-0 bg-secondary text-xs px-2 py-1 rounded-bl-lg">你</div>
+                <img src="${playerData.avatar}" alt="你的头像" class="w-16 h-16 rounded-full object-cover mx-auto mb-2 border-2 border-secondary">
+                <div class="font-bold">${playerData.name}</div>
+                <div class="text-xs text-light/70">准备中</div>
+            `;
+            userPlayerEl.style.position = 'relative';
+            playersList.appendChild(userPlayerEl);
+            
+            // 随机选择AI玩家名称
+            const shuffledNames = [...aiNames];
+            shuffleArray(shuffledNames);
+            
+            // 添加AI玩家到房间玩家列表
+            for (let i = 1; i < playerCount; i++) {
+                const aiPlayer = {
+                    id: `player-${i}`,
+                    name: shuffledNames[i-1],
+                    avatar: `https://picsum.photos/id/${100 + i}/80/80`,
+                    isYou: false
+                };
+                gameState.roomPlayers.push(aiPlayer);
+                
+                const aiPlayerEl = document.createElement('div');
+                aiPlayerEl.className = 'bg-dark/30 rounded-xl p-3 text-center';
+                aiPlayerEl.innerHTML = `
+                    <img src="${aiPlayer.avatar}" alt="${aiPlayer.name}的头像" class="w-16 h-16 rounded-full object-cover mx-auto mb-2">
+                    <div class="font-bold">${aiPlayer.name}</div>
+                    <div class="text-xs text-light/70">准备中</div>
+                `;
+                playersList.appendChild(aiPlayerEl);
+            }
+        }
+
+        // 初始化玩家
+        function initPlayers() {
+            // 从房间玩家列表复制玩家，确保一致性
+            gameState.players = gameState.roomPlayers.map(player => ({
+                ...player,
+                isAlive: true,
+                role: '',
+                votes: 0
+            }));
+            
+            // 分配角色
+            assignRoles(gameState.selectedPlayerCount);
+            
+            // 重置技能状态
+            gameState.skills = {
+                witch: {
+                    heal: true,
+                    poison: true
+                },
+                hunter: {
+                    shot: false
+                }
+            };
+        }
+
+        // 分配角色
+        function assignRoles(count) {
+            const roles = [];
+            const config = roleConfig[count];
+            
+            Object.keys(config).forEach(role => {
+                for (let i = 0; i < config[role]; i++) {
+                    roles.push(role);
+                }
+            });
+            
+            shuffleArray(roles);
+            
+            gameState.players.forEach((player, index) => {
+                player.role = roles[index];
+                if (player.isYou) {
+                    gameState.myRole = roles[index];
+                }
+            });
+        }
+
+        // 打乱数组顺序
+        function shuffleArray(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+        }
+
+        // 渲染玩家区域
+        function renderPlayers() {
+            const playersArea = document.getElementById('players-area');
+            playersArea.innerHTML = '';
+            
+            gameState.players.forEach(player => {
+                const playerEl = document.createElement('div');
+                playerEl.id = player.id;
+                playerEl.className = `flex flex-col items-center p-2 rounded-xl ${player.isAlive ? (player.isYou ? 'bg-primary/30' : 'bg-dark/30') : 'bg-gray-800/50 opacity-70'}`;
+                
+                const statusIndicator = player.isAlive ? 
+                    '<div class="absolute top-1 right-1 w-3 h-3 bg-green-500 rounded-full"></div>' : 
+                    '<div class="absolute top-1 right-1 w-3 h-3 bg-red-500 rounded-full"></div>';
+                
+                const youIndicator = player.isYou ? 
+                    '<div class="absolute top-1 left-1 bg-secondary text-xs px-1.5 py-0.5 rounded text-[10px]">你</div>' : '';
+                
+                playerEl.innerHTML = `
+                    <div class="relative">
+                        <img src="${player.avatar}" alt="${player.name}" class="w-16 h-16 rounded-full object-cover ${!player.isAlive ? 'grayscale' : ''}">
+                        ${statusIndicator}
+                        ${youIndicator}
+                    </div>
+                    <div class="mt-1 text-center text-sm font-medium">${player.name}</div>
+                    <div class="votes-count text-xs mt-1 ${player.votes > 0 ? 'text-accent' : 'text-transparent'}">
+                        ${player.votes > 0 ? `(${player.votes})` : ''}
+                    </div>
+                `;
+                
+                if (player.isAlive && gameState.currentPhase === 'day' && !document.getElementById('voting-area').classList.contains('hidden')) {
+                    playerEl.classList.add('cursor-pointer', 'hover:bg-primary/20', 'transition-colors');
+                    playerEl.addEventListener('click', () => selectVote(player.id));
+                }
+                
+                playersArea.appendChild(playerEl);
+            });
+            
+            document.getElementById('remaining-players').textContent = gameState.players.filter(p => p.isAlive).length;
+            
+            // 检查玩家是否死亡
+            checkPlayerDeath();
+        }
+
+        // 检查玩家是否死亡，增加缓冲时间
+        function checkPlayerDeath() {
+            const userPlayer = gameState.players.find(p => p.isYou);
+            if (!userPlayer.isAlive) {
+                // 猎人死亡且未开枪
+                if (userPlayer.role === 'hunter' && !gameState.skills.hunter.shot) {
+                    showHunterShootArea();
+                    return;
+                }
+                
+                // 显示投票结果5秒，然后显示死亡提示5秒
+                showResultModal();
+                
+                // 5秒后显示死亡弹窗
+                setTimeout(() => {
+                    document.getElementById('result-modal').classList.add('hidden');
+                    document.getElementById('death-modal').classList.remove('hidden');
+                    
+                    let progressWidth = 100;
+                    const progressBar = document.getElementById('death-progress');
+                    
+                    const deathInterval = setInterval(() => {
+                        progressWidth -= 2; // 5秒 = 5000ms，100%/50 = 2%每100ms
+                        progressBar.style.width = `${progressWidth}%`;
+                        
+                        if (progressWidth <= 0) {
+                            clearInterval(deathInterval);
+                            document.getElementById('death-modal').classList.add('hidden');
+                            showScreen('welcome');
+                            resetGame();
+                        }
+                    }, 100);
+                }, 5000); // 5秒后切换到死亡提示
+            }
+        }
+
+        // 显示结果弹窗（5秒）
+        function showResultModal() {
+            const userPlayer = gameState.players.find(p => p.isYou);
+            const resultTitle = document.getElementById('result-title');
+            const resultMessage = document.getElementById('result-message');
+            
+            // 根据死亡原因显示不同信息
+            if (gameState.nightActions.werewolfAttack === userPlayer.id && 
+                gameState.nightActions.werewolfAttack !== gameState.nightActions.witchHeal) {
+                resultTitle.textContent = "夜晚结果";
+                resultMessage.textContent = "你被狼人袭击了";
+            } else if (gameState.nightActions.witchPoison === userPlayer.id) {
+                resultTitle.textContent = "夜晚结果";
+                resultMessage.textContent = "你被女巫毒死了";
+            } else {
+                resultTitle.textContent = "投票结果";
+                resultMessage.textContent = `你被投票淘汰了（${userPlayer.votes}票）`;
+            }
+            
+            document.getElementById('result-modal').classList.remove('hidden');
+            
+            let progressWidth = 100;
+            const progressBar = document.getElementById('result-progress');
+            
+            const resultInterval = setInterval(() => {
+                progressWidth -= 2; // 5秒 = 5000ms，100%/50 = 2%每100ms
+                progressBar.style.width = `${progressWidth}%`;
+                
+                if (progressWidth <= 0) {
+                    clearInterval(resultInterval);
+                }
+            }, 100);
+        }
+
+        // 显示猎人开枪区域
+        function showHunterShootArea() {
+            document.getElementById('night-action-area').classList.add('hidden');
+            document.getElementById('voting-area').classList.add('hidden');
+            document.getElementById('hunter-shoot-area').classList.remove('hidden');
+            
+            const hunterTargets = document.getElementById('hunter-targets');
+            hunterTargets.innerHTML = '';
+            
+            const alivePlayers = gameState.players.filter(p => p.isAlive);
+            
+            alivePlayers.forEach(player => {
+                const targetEl = document.createElement('div');
+                targetEl.className = 'flex items-center gap-2 p-2 bg-dark/30 rounded-lg hover:bg-primary/20 transition-colors cursor-pointer';
+                targetEl.id = `hunter-target-${player.id}`;
+                targetEl.innerHTML = `
+                    <img src="${player.avatar}" alt="${player.name}" class="w-8 h-8 rounded-full">
+                    <span>${player.name}</span>
+                    <div class="ml-auto target-check hidden">
+                        <i class="fa fa-check text-red-500"></i>
+                    </div>
+                `;
+                targetEl.addEventListener('click', () => selectHunterTarget(player.id));
+                
+                hunterTargets.appendChild(targetEl);
+            });
+        }
+
+        // 选择猎人开枪目标
+        function selectHunterTarget(playerId) {
+            document.querySelectorAll('.target-check').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            const targetEl = document.getElementById(`hunter-target-${playerId}`);
+            if (targetEl) {
+                targetEl.querySelector('.target-check').classList.remove('hidden');
+                document.getElementById('confirm-shoot').classList.remove('hidden');
+                
+                gameState.hunterTarget = playerId;
+            }
+        }
+
+        // 确认猎人开枪
+        function confirmHunterShoot() {
+            if (!gameState.hunterTarget) return;
+            
+            const targetPlayer = gameState.players.find(p => p.id === gameState.hunterTarget);
+            if (targetPlayer) {
+                targetPlayer.isAlive = false;
+                
+                // 记录猎人已开枪
+                gameState.skills.hunter.shot = true;
+                
+                // 显示开枪结果
+                document.getElementById('hunter-shoot-area').innerHTML = `
+                    <h4 class="text-center mb-3">猎人技能已使用</h4>
+                    <p class="text-center mb-4">你带走了 ${targetPlayer.name}</p>
+                `;
+                
+                renderPlayers();
+                
+                // 显示结果5秒，然后显示死亡提示5秒
+                setTimeout(() => {
+                    showResultModal();
+                    
+                    setTimeout(() => {
+                        document.getElementById('result-modal').classList.add('hidden');
+                        document.getElementById('death-modal').classList.remove('hidden');
+                        
+                        let progressWidth = 100;
+                        const progressBar = document.getElementById('death-progress');
+                        
+                        const deathInterval = setInterval(() => {
+                            progressWidth -= 2;
+                            progressBar.style.width = `${progressWidth}%`;
+                            
+                            if (progressWidth <= 0) {
+                                clearInterval(deathInterval);
+                                document.getElementById('death-modal').classList.add('hidden');
+                                showScreen('welcome');
+                                resetGame();
+                            }
+                        }, 100);
+                    }, 5000);
+                }, 1000);
+            }
+        }
+
+        // 开始游戏
+        function startGame() {
+            showScreen('game');
+            gameState.gameStarted = true;
+            
+            // 初始化玩家（使用房间中已有的玩家）
+            initPlayers();
+            
+            renderPlayers();
+            
+            document.getElementById('your-role').textContent = roleNames[gameState.myRole];
+            
+            startNightPhase();
+        }
+
+        // 开始夜晚阶段
+        function startNightPhase() {
+            gameState.currentPhase = 'night';
+            document.getElementById('game-phase').textContent = `第${gameState.currentPhaseNumber}晚`;
+            
+            document.getElementById('speeches-container').classList.add('hidden');
+            document.getElementById('waiting-for-speech').classList.remove('hidden');
+            document.getElementById('player-action-area').classList.add('hidden');
+            document.getElementById('voting-area').classList.add('hidden');
+            document.getElementById('speech-timer').classList.add('hidden');
+            document.getElementById('next-phase').classList.add('hidden');
+            document.getElementById('hunter-shoot-area').classList.add('hidden');
+            
+            document.getElementById('night-action-area').classList.remove('hidden');
+            
+            // 重置夜晚行动记录
+            gameState.nightActions = {
+                werewolfAttack: null,
+                witchHeal: null,
+                witchPoison: null
+            };
+            
+            showRoleActions();
+        }
+
+        // 根据角色显示行动按钮
+        function showRoleActions() {
+            const actionButtons = document.getElementById('action-buttons');
+            const actionPrompt = document.getElementById('action-prompt');
+            
+            actionButtons.innerHTML = '';
+            actionButtons.classList.remove('hidden');
+            
+            const userPlayer = gameState.players.find(p => p.isYou);
+            if (!userPlayer.isAlive) {
+                actionPrompt.textContent = '你已经被淘汰，无法进行任何操作';
+                actionButtons.classList.add('hidden');
+                return;
+            }
+            
+            switch(gameState.myRole) {
+                case 'werewolf':
+                    actionPrompt.textContent = '请选择要袭击的玩家';
+                    createTargetSelectionButtons('werewolf-attack');
+                    break;
+                case 'seer':
+                    actionPrompt.textContent = '请选择要查验的玩家';
+                    createTargetSelectionButtons('seer-check');
+                    break;
+                case 'witch':
+                    actionPrompt.textContent = '请选择要使用的药水';
+                    
+                    const healBtn = document.createElement('button');
+                    healBtn.className = `w-full py-2 ${gameState.skills.witch.heal ? 'bg-green-500/80' : 'bg-gray-500/50 cursor-not-allowed'} rounded-lg font-medium transition-all mb-2`;
+                    healBtn.textContent = `使用解药 ${!gameState.skills.witch.heal ? '(已使用)' : ''}`;
+                    healBtn.disabled = !gameState.skills.witch.heal;
+                    healBtn.addEventListener('click', () => {
+                        actionPrompt.textContent = '请选择要救的玩家';
+                        createTargetSelectionButtons('witch-heal');
+                    });
+                    
+                    const killBtn = document.createElement('button');
+                    killBtn.className = `w-full py-2 ${gameState.skills.witch.poison ? 'bg-red-500/80' : 'bg-gray-500/50 cursor-not-allowed'} rounded-lg font-medium transition-all`;
+                    killBtn.textContent = `使用毒药 ${!gameState.skills.witch.poison ? '(已使用)' : ''}`;
+                    killBtn.disabled = !gameState.skills.witch.poison;
+                    killBtn.addEventListener('click', () => {
+                        actionPrompt.textContent = '请选择要毒的玩家';
+                        createTargetSelectionButtons('witch-kill');
+                    });
+                    
+                    actionButtons.appendChild(healBtn);
+                    actionButtons.appendChild(killBtn);
+                    break;
+                case 'hunter':
+                    actionPrompt.textContent = '夜晚你无法行动，等待天亮';
+                    actionButtons.classList.add('hidden');
+                    setTimeout(() => {
+                        completeNightAction();
+                    }, 3000);
+                    break;
+                default: // 村民
+                    actionPrompt.textContent = '夜晚你无法行动，等待天亮';
+                    actionButtons.classList.add('hidden');
+                    setTimeout(() => {
+                        completeNightAction();
+                    }, 3000);
+            }
+        }
+
+        // 创建目标选择按钮
+        function createTargetSelectionButtons(actionType) {
+            const actionButtons = document.getElementById('action-buttons');
+            actionButtons.innerHTML = '';
+            
+            let targets = [];
+            
+            // 根据不同行动类型筛选目标
+            switch(actionType) {
+                case 'werewolf-attack':
+                case 'seer-check':
+                case 'witch-kill':
+                    targets = gameState.players.filter(player => 
+                        player.isAlive && !player.isYou
+                    );
+                    break;
+                case 'witch-heal':
+                    // 女巫救人只能救被狼人袭击的玩家，这里简化为所有活着的玩家
+                    targets = gameState.players.filter(player => 
+                        player.isAlive
+                    );
+                    break;
+            }
+            
+            if (targets.length === 0) {
+                actionButtons.innerHTML = '<p class="text-center">没有可选择的目标</p>';
+                return;
+            }
+            
+            targets.forEach(target => {
+                const btn = document.createElement('button');
+                btn.className = 'w-full py-2 bg-dark/50 border border-light/30 rounded-lg font-medium hover:bg-primary/50 transition-all mb-2 flex items-center gap-2';
+                btn.innerHTML = `
+                    <img src="${target.avatar}" alt="${target.name}" class="w-6 h-6 rounded-full">
+                    ${target.name}
+                `;
+                btn.addEventListener('click', () => {
+                    handleAction(actionType, target.id);
+                });
+                
+                actionButtons.appendChild(btn);
+            });
+            
+            const cancelBtn = document.createElement('button');
+            cancelBtn.className = 'w-full py-2 bg-gray-700/50 rounded-lg font-medium hover:bg-gray-700 transition-all';
+            cancelBtn.textContent = '取消';
+            cancelBtn.addEventListener('click', () => {
+                showRoleActions();
+            });
+            
+            actionButtons.appendChild(cancelBtn);
+        }
+
+        // 处理行动
+        function handleAction(actionType, targetId) {
+            const targetPlayer = gameState.players.find(p => p.id === targetId);
+            const actionPrompt = document.getElementById('action-prompt');
+            
+            let actionText = '';
+            
+            // 记录夜晚行动
+            switch(actionType) {
+                case 'werewolf-attack':
+                    actionText = `你选择袭击 ${targetPlayer.name}`;
+                    gameState.nightActions.werewolfAttack = targetId;
+                    break;
+                case 'seer-check':
+                    const role = targetPlayer.role === 'werewolf' ? '狼人' : '好人';
+                    actionText = `你查验了 ${targetPlayer.name}，他是${role}`;
+                    break;
+                case 'witch-heal':
+                    actionText = `你选择救 ${targetPlayer.name}`;
+                    gameState.nightActions.witchHeal = targetId;
+                    gameState.skills.witch.heal = false; // 标记解药已使用
+                    break;
+                case 'witch-kill':
+                    actionText = `你选择毒 ${targetPlayer.name}`;
+                    gameState.nightActions.witchPoison = targetId;
+                    gameState.skills.witch.poison = false; // 标记毒药已使用
+                    break;
+            }
+            
+            actionPrompt.textContent = actionText;
+            document.getElementById('action-buttons').innerHTML = '';
+            
+            const confirmBtn = document.createElement('button');
+            confirmBtn.className = 'w-full py-2 bg-secondary rounded-lg font-medium hover:bg-secondary/80 transition-all';
+            confirmBtn.textContent = '确认行动';
+            confirmBtn.addEventListener('click', completeNightAction);
+            
+            document.getElementById('action-buttons').appendChild(confirmBtn);
+        }
+
+        // 完成夜晚行动，进入白天
+        function completeNightAction() {
+            document.getElementById('action-buttons').classList.add('hidden');
+            document.getElementById('action-prompt').textContent = '等待其他玩家行动...';
+            
+            setTimeout(() => {
+                // 处理狼人袭击
+                let deadPlayer = null;
+                
+                // 狼人AI行动（如果玩家不是狼人）
+                if (gameState.myRole !== 'werewolf' && gameState.nightActions.werewolfAttack === null) {
+                    const alivePlayers = gameState.players.filter(p => p.isAlive && !p.isYou);
+                    if (alivePlayers.length > 0) {
+                        const randomIndex = Math.floor(Math.random() * alivePlayers.length);
+                        gameState.nightActions.werewolfAttack = alivePlayers[randomIndex].id;
+                    }
+                }
+                
+                // 处理女巫AI行动（如果玩家不是女巫）
+                if (gameState.myRole !== 'witch') {
+                    // 30%概率使用解药救人
+                    if (gameState.skills.witch.heal && Math.random() < 0.3 && gameState.nightActions.werewolfAttack) {
+                        gameState.nightActions.witchHeal = gameState.nightActions.werewolfAttack;
+                    }
+                    
+                    // 20%概率使用毒药杀人
+                    if (gameState.skills.witch.poison && Math.random() < 0.2) {
+                        const alivePlayers = gameState.players.filter(p => p.isAlive && 
+                            p.id !== gameState.nightActions.werewolfAttack && 
+                            p.id !== gameState.nightActions.witchHeal
+                        );
+                        if (alivePlayers.length > 0) {
+                            const randomIndex = Math.floor(Math.random() * alivePlayers.length);
+                            gameState.nightActions.witchPoison = alivePlayers[randomIndex].id;
+                        }
+                    }
+                }
+                
+                // 应用夜晚结果
+                // 如果狼人袭击且没被救，则玩家死亡
+                if (gameState.nightActions.werewolfAttack && gameState.nightActions.werewolfAttack !== gameState.nightActions.witchHeal) {
+                    const attackedPlayer = gameState.players.find(p => p.id === gameState.nightActions.werewolfAttack);
+                    if (attackedPlayer) {
+                        attackedPlayer.isAlive = false;
+                        deadPlayer = attackedPlayer;
+                    }
+                }
+                
+                // 应用女巫毒药
+                if (gameState.nightActions.witchPoison) {
+                    const poisonedPlayer = gameState.players.find(p => p.id === gameState.nightActions.witchPoison);
+                    if (poisonedPlayer) {
+                        poisonedPlayer.isAlive = false;
+                        deadPlayer = poisonedPlayer;
+                    }
+                }
+                
+                // 更新界面显示
+                if (deadPlayer) {
+                    document.getElementById('action-prompt').textContent = `夜晚结束，${deadPlayer.name}被淘汰`;
+                } else {
+                    document.getElementById('action-prompt').textContent = '夜晚结束，平安夜';
+                }
+                
+                renderPlayers();
+                
+                document.getElementById('next-phase').classList.remove('hidden');
+                document.getElementById('next-phase').textContent = '进入白天';
+                document.getElementById('next-phase').onclick = startDayPhase;
+            }, 3000);
+        }
+
+        // 开始白天阶段
+        function startDayPhase() {
+            gameState.currentPhase = 'day';
+            document.getElementById('game-phase').textContent = `第${gameState.currentPhaseNumber}天`;
+            
+            document.getElementById('night-action-area').classList.add('hidden');
+            document.getElementById('next-phase').classList.add('hidden');
+            document.getElementById('hunter-shoot-area').classList.add('hidden');
+            
+            document.getElementById('waiting-for-speech').classList.add('hidden');
+            document.getElementById('speeches-container').classList.remove('hidden');
+            document.getElementById('speech-timer').classList.remove('hidden');
+            
+            document.getElementById('speeches-container').innerHTML = '';
+            
+            const alivePlayers = gameState.players.filter(p => p.isAlive);
+            gameState.speakingOrder = [...alivePlayers];
+            shuffleArray(gameState.speakingOrder);
+            gameState.currentSpeakerIndex = 0;
+            
+            if (gameState.currentPhaseNumber === 1) {
+                gameState.speechHistory = [];
+            }
+            
+            startSpeaking();
+        }
+
+        // 开始发言
+        function startSpeaking() {
+            if (gameState.currentSpeakerIndex >= gameState.speakingOrder.length) {
+                startVotingPhase();
+                return;
+            }
+            
+            const currentSpeaker = gameState.speakingOrder[gameState.currentSpeakerIndex];
+            
+            highlightCurrentSpeaker(currentSpeaker.id);
+            
+            if (gameState.timer) clearInterval(gameState.timer);
+            gameState.remainingTime = gameState.speechTime;
+            document.getElementById('timer-value').textContent = gameState.remainingTime;
+            
+            gameState.timer = setInterval(() => {
+                gameState.remainingTime--;
+                document.getElementById('timer-value').textContent = gameState.remainingTime;
+                
+                if (gameState.remainingTime <= 0) {
+                    clearInterval(gameState.timer);
+                    nextSpeaker();
+                }
+            }, 1000);
+            
+            if (currentSpeaker.isYou) {
+                document.getElementById('player-action-area').classList.remove('hidden');
+                document.getElementById('player-speech').focus();
+                document.getElementById('player-speech').value = ''; // 清空输入框
+            } else {
+                document.getElementById('player-action-area').classList.add('hidden');
+                generateAiSpeech(currentSpeaker);
+            }
+        }
+
+        // 高亮当前发言者
+        function highlightCurrentSpeaker(playerId) {
+            document.querySelectorAll('#players-area > div').forEach(el => {
+                el.classList.remove('speaker-highlight');
+            });
+            
+            const speakerEl = document.getElementById(playerId);
+            if (speakerEl) {
+                speakerEl.classList.add('speaker-highlight');
+            }
+        }
+
+        // 生成AI发言 - 修复变量替换问题
+        function generateAiSpeech(aiPlayer) {
+            const speechesContainer = document.getElementById('speeches-container');
+            
+            const otherPlayers = gameState.players.filter(p => 
+                p.isAlive && p.id !== aiPlayer.id
+            );
+            
+            if (otherPlayers.length === 0) {
+                addAiSpeechToContainer(aiPlayer, "没有其他玩家了...");
+                return;
+            }
+            
+            const isFirstDay = gameState.currentPhaseNumber === 1;
+            const templatesForPhase = isFirstDay ? 
+                aiSpeechTemplates.firstDay[aiPlayer.role] || aiSpeechTemplates.firstDay.villager :
+                aiSpeechTemplates.laterDays[aiPlayer.role] || aiSpeechTemplates.laterDays.villager;
+            
+            let template = templatesForPhase[Math.floor(Math.random() * templatesForPhase.length)];
+            
+            // 修复变量替换问题 - 确保只使用真实存在的玩家名称
+            if (template.includes('{playerName}')) {
+                const randomPlayer = otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
+                template = template.replace('{playerName}', randomPlayer.name);
+            }
+            
+            if (template.includes('{playerName1}') && otherPlayers.length >= 2) {
+                const randomPlayer1 = otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
+                let randomPlayer2;
+                do {
+                    randomPlayer2 = otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
+                } while (randomPlayer2.id === randomPlayer1.id);
+                
+                template = template.replace('{playerName1}', randomPlayer1.name)
+                                   .replace('{playerName2}', randomPlayer2.name);
+            }
+            
+            if (template.includes('{suspiciousPlayer}')) {
+                // 优先选择发言历史中被怀疑的玩家
+                let suspiciousPlayer = null;
+                
+                if (gameState.speechHistory.length > 0 && !isFirstDay) {
+                    const suspiciousPlayers = gameState.speechHistory
+                        .flatMap(speech => {
+                            const matches = speech.content.match(/(?:怀疑|狼人是|觉得有问题)(\S+)/g);
+                            return matches ? matches.map(match => match.replace(/(怀疑|狼人是|觉得有问题)/, '')) : [];
+                        })
+                        .filter(name => name && otherPlayers.some(p => p.name === name));
+                    
+                    if (suspiciousPlayers.length > 0) {
+                        suspiciousPlayer = suspiciousPlayers[Math.floor(Math.random() * suspiciousPlayers.length)];
+                    }
+                }
+                
+                // 如果没有可疑玩家，随机选择一个
+                if (!suspiciousPlayer) {
+                    const randomPlayer = otherPlayers[Math.floor(Math.random() * otherPlayers.length)];
+                    suspiciousPlayer = randomPlayer.name;
+                }
+                
+                template = template.replace('{suspiciousPlayer}', suspiciousPlayer);
+            }
+            
+            addAiSpeechToContainer(aiPlayer, template);
+        }
+
+        // 添加AI发言到容器
+        function addAiSpeechToContainer(aiPlayer, text) {
+            const speechesContainer = document.getElementById('speeches-container');
+            
+            const speechEl = document.createElement('div');
+            speechEl.className = 'p-3 bg-dark/30 rounded-lg animate-fade-in';
+            speechEl.innerHTML = `
+                <div class="flex items-center gap-2 mb-1">
+                    <img src="${aiPlayer.avatar}" alt="${aiPlayer.name}" class="w-6 h-6 rounded-full">
+                    <span class="font-medium">${aiPlayer.name}</span>
+                </div>
+                <div>${text}</div>
+            `;
+            
+            speechesContainer.appendChild(speechEl);
+            speechesContainer.scrollTop = speechesContainer.scrollHeight;
+            
+            gameState.speechHistory.push({
+                speaker: aiPlayer.name,
+                role: aiPlayer.role,
+                content: text,
+                timestamp: new Date()
+            });
+            
+            // AI发言持续时间
+            const speechDuration = Math.floor(Math.random() * 3000) + 2000; // 2-5秒
+            setTimeout(nextSpeaker, speechDuration);
+        }
+
+        // 发送玩家发言
+        function sendPlayerSpeech() {
+            const speechText = document.getElementById('player-speech').value.trim();
+            if (!speechText) return;
+            
+            const currentSpeaker = gameState.speakingOrder[gameState.currentSpeakerIndex];
+            const speechesContainer = document.getElementById('speeches-container');
+            
+            const speechEl = document.createElement('div');
+            speechEl.className = 'p-3 bg-primary/20 rounded-lg animate-fade-in';
+            speechEl.innerHTML = `
+                <div class="flex items-center gap-2 mb-1">
+                    <img src="${currentSpeaker.avatar}" alt="${currentSpeaker.name}" class="w-6 h-6 rounded-full">
+                    <span class="font-medium">${currentSpeaker.name} (你)</span>
+                </div>
+                <div>${speechText}</div>
+            `;
+            
+            speechesContainer.appendChild(speechEl);
+            speechesContainer.scrollTop = speechesContainer.scrollHeight;
+            
+            gameState.speechHistory.push({
+                speaker: currentSpeaker.name,
+                role: currentSpeaker.role,
+                content: speechText,
+                timestamp: new Date(),
+                isYou: true
+            });
+            
+            // 立即切换到下一个发言者
+            nextSpeaker();
+        }
+
+        // 跳过发言
+        function skipPlayerSpeech() {
+            const currentSpeaker = gameState.speakingOrder[gameState.currentSpeakerIndex];
+            const speechesContainer = document.getElementById('speeches-container');
+            
+            const speechEl = document.createElement('div');
+            speechEl.className = 'p-3 bg-dark/30 rounded-lg animate-fade-in text-light/70';
+            speechEl.innerHTML = `
+                <div class="flex items-center gap-2 mb-1">
+                    <img src="${currentSpeaker.avatar}" alt="${currentSpeaker.name}" class="w-6 h-6 rounded-full">
+                    <span class="font-medium">${currentSpeaker.name} (你)</span>
+                </div>
+                <div>（跳过发言）</div>
+            `;
+            
+            speechesContainer.appendChild(speechEl);
+            speechesContainer.scrollTop = speechesContainer.scrollHeight;
+            
+            // 立即切换到下一个发言者
+            nextSpeaker();
+        }
+
+        // 下一个发言者
+        function nextSpeaker() {
+            if (gameState.timer) {
+                clearInterval(gameState.timer);
+                gameState.timer = null;
+            }
+            
+            const currentSpeaker = gameState.speakingOrder[gameState.currentSpeakerIndex];
+            const speakerEl = document.getElementById(currentSpeaker.id);
+            if (speakerEl) {
+                speakerEl.classList.remove('speaker-highlight');
+            }
+            
+            gameState.currentSpeakerIndex++;
+            startSpeaking();
+        }
+
+        // 开始投票阶段
+        function startVotingPhase() {
+            document.getElementById('player-action-area').classList.add('hidden');
+            document.getElementById('speech-timer').classList.add('hidden');
+            document.getElementById('voting-area').classList.remove('hidden');
+            
+            const votingPlayers = document.getElementById('voting-players');
+            votingPlayers.innerHTML = '';
+            
+            const alivePlayers = gameState.players.filter(p => p.isAlive);
+            
+            alivePlayers.forEach(player => {
+                const voteEl = document.createElement('div');
+                voteEl.className = 'flex items-center gap-2 p-2 bg-dark/30 rounded-lg hover:bg-primary/20 transition-colors cursor-pointer';
+                voteEl.id = `vote-${player.id}`;
+                voteEl.innerHTML = `
+                    <img src="${player.avatar}" alt="${player.name}" class="w-8 h-8 rounded-full">
+                    <span>${player.name}</span>
+                    <div class="ml-auto vote-check hidden">
+                        <i class="fa fa-check text-secondary"></i>
+                    </div>
+                `;
+                voteEl.addEventListener('click', () => selectVote(player.id));
+                
+                votingPlayers.appendChild(voteEl);
+            });
+        }
+
+        // 选择投票目标
+        function selectVote(playerId) {
+            document.querySelectorAll('.vote-check').forEach(el => {
+                el.classList.add('hidden');
+            });
+            
+            const voteEl = document.getElementById(`vote-${playerId}`);
+            if (voteEl) {
+                voteEl.querySelector('.vote-check').classList.remove('hidden');
+                document.getElementById('confirm-vote').classList.remove('hidden');
+                
+                gameState.votes = {
+                    voter: gameState.players.find(p => p.isYou).id,
+                    target: playerId
+                };
+            }
+        }
+
+        // 确认投票
+        function confirmVote() {
+            if (!gameState.votes || !gameState.votes.target) return;
+            
+            document.getElementById('voting-area').classList.add('hidden');
+            
+            document.getElementById('waiting-for-speech').classList.remove('hidden');
+            document.getElementById('speeches-container').classList.add('hidden');
+            document.getElementById('waiting-for-speech').textContent = '等待其他玩家投票...';
+            
+            const targetPlayer = gameState.players.find(p => p.id === gameState.votes.target);
+            if (targetPlayer) {
+                targetPlayer.votes++;
+            }
+            
+            setTimeout(() => {
+                // AI投票逻辑
+                gameState.players.forEach(player => {
+                    if (!player.isYou && player.isAlive) {
+                        const possibleTargets = gameState.players.filter(p => p.isAlive && p.id !== player.id);
+                        if (possibleTargets.length > 0) {
+                            let targetIndex;
+                            if (player.role === 'werewolf') {
+                                // 狼人会优先投票给非狼人
+                                const nonWolfTargets = possibleTargets.filter(p => p.role !== 'werewolf');
+                                if (nonWolfTargets.length > 0) {
+                                    targetIndex = Math.floor(Math.random() * nonWolfTargets.length);
+                                    nonWolfTargets[targetIndex].votes++;
+                                } else {
+                                    targetIndex = Math.floor(Math.random() * possibleTargets.length);
+                                    possibleTargets[targetIndex].votes++;
+                                }
+                            } else {
+                                // 好人会根据发言历史选择可疑目标
+                                const suspiciousTargets = possibleTargets.filter(p => 
+                                    gameState.speechHistory.some(speech => 
+                                        speech.content.includes(p.name) && 
+                                        (speech.content.includes('怀疑') || speech.content.includes('狼人'))
+                                    )
+                                );
+                                
+                                if (suspiciousTargets.length > 0) {
+                                    targetIndex = Math.floor(Math.random() * suspiciousTargets.length);
+                                    suspiciousTargets[targetIndex].votes++;
+                                } else {
+                                    targetIndex = Math.floor(Math.random() * possibleTargets.length);
+                                    possibleTargets[targetIndex].votes++;
+                                }
+                            }
+                        }
+                    }
+                });
+                
+                renderPlayers();
+                
+                // 确定被投票淘汰的玩家
+                let maxVotes = -1;
+                let eliminatedPlayers = [];
+                
+                gameState.players.forEach(player => {
+                    if (player.isAlive && player.votes > maxVotes) {
+                        maxVotes = player.votes;
+                        eliminatedPlayers = [player];
+                    } else if (player.isAlive && player.votes === maxVotes) {
+                        eliminatedPlayers.push(player);
+                    }
+                });
+                
+                // 处理投票结果
+                if (eliminatedPlayers.length === 1) {
+                    const eliminatedPlayer = eliminatedPlayers[0];
+                    eliminatedPlayer.isAlive = false;
+                    eliminatedPlayer.votes = 0;
+                    document.getElementById('waiting-for-speech').textContent = `${eliminatedPlayer.name}被投票淘汰了`;
+                } else {
+                    document.getElementById('waiting-for-speech').textContent = '投票平票，无人被淘汰';
+                }
+                
+                renderPlayers();
+                
+                // 检查游戏是否结束
+                checkGameEnd();
+                
+                // 如果游戏未结束，显示进入下一夜按钮
+                if (gameState.gameStarted) {
+                    document.getElementById('next-phase').classList.remove('hidden');
+                    document.getElementById('next-phase').textContent = '进入下一夜';
+                    document.getElementById('next-phase').onclick = () => {
+                        gameState.players.forEach(p => p.votes = 0);
+                        gameState.currentPhaseNumber++;
+                        startNightPhase();
+                    };
+                }
+            }, 3000);
+        }
+
+        // 检查游戏是否结束
+        function checkGameEnd() {
+            const alivePlayers = gameState.players.filter(p => p.isAlive);
+            const aliveWerewolves = alivePlayers.filter(p => p.role === 'werewolf');
+            const aliveVillagers = alivePlayers.filter(p => p.role !== 'werewolf');
+            
+            // 狼人全部死亡，村民胜利
+            if (aliveWerewolves.length === 0) {
+                document.getElementById('waiting-for-speech').textContent = '游戏结束，村民胜利！';
+                document.getElementById('next-phase').classList.remove('hidden');
+                document.getElementById('next-phase').textContent = '返回主页';
+                document.getElementById('next-phase').onclick = () => {
+                    showScreen('welcome');
+                    resetGame();
+                };
+                gameState.gameStarted = false;
+                return;
+            }
+            
+            // 狼人数量大于等于村民数量，狼人胜利
+            if (aliveWerewolves.length >= aliveVillagers.length) {
+                document.getElementById('waiting-for-speech').textContent = '游戏结束，狼人胜利！';
+                document.getElementById('next-phase').classList.remove('hidden');
+                document.getElementById('next-phase').textContent = '返回主页';
+                document.getElementById('next-phase').onclick = () => {
+                    showScreen('welcome');
+                    resetGame();
+                };
+                gameState.gameStarted = false;
+                return;
+            }
+        }
+
+        // 重置游戏状态
+        function resetGame() {
+            if (gameState.timer) {
+                clearInterval(gameState.timer);
+                gameState.timer = null;
+            }
+            gameState.currentPhase = 'night';
+            gameState.currentPhaseNumber = 1;
+            gameState.speakingOrder = [];
+            gameState.currentSpeakerIndex = 0;
+            gameState.gameStarted = false;
+            gameState.speechHistory = [];
+            gameState.skills = {
+                witch: {
+                    heal: true,
+                    poison: true
+                },
+                hunter: {
+                    shot: false
+                }
+            };
+        }
+
+        // 初始化游戏
+        function initGame() {
+            initEventListeners();
+            showScreen('welcome');
+        }
+
+        // 页面加载完成后初始化游戏
+        window.addEventListener('DOMContentLoaded', initGame);
+    </script>
+</body>
+</html>
+    
